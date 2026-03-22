@@ -1,0 +1,128 @@
+version: '3.8'
+
+services:
+  # Consent Manager Service
+  consent-manager:
+    build:
+      context: ./consent_manager
+      dockerfile: Dockerfile
+    container_name: consent-manager
+    ports:
+      - "8000:8000"
+    environment:
+      - CONSENT_MANAGER_SECRET_KEY=your-super-secret-key-change-this
+      - CONSENT_MANAGER_PORT=8000
+    networks:
+      - bank-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  # Bank A Service
+  bank-a:
+    build:
+      context: ./bank_provider
+      dockerfile: Dockerfile
+    container_name: bank-a
+    ports:
+      - "8001:8001"
+    environment:
+      - BANK_NAME=BANK_A
+      - BANK_PORT=8001
+      - BANK_A_API_KEY=bank-a-secret-key-12345
+      - CONSENT_MANAGER_URL=http://consent-manager:8000
+    depends_on:
+      - consent-manager
+    networks:
+      - bank-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  # Bank B Service
+  bank-b:
+    build:
+      context: ./bank_provider
+      dockerfile: Dockerfile
+    container_name: bank-b
+    ports:
+      - "8002:8002"
+    environment:
+      - BANK_NAME=BANK_B
+      - BANK_PORT=8002
+      - BANK_B_API_KEY=bank-b-secret-key-67890
+      - CONSENT_MANAGER_URL=http://consent-manager:8000
+    depends_on:
+      - consent-manager
+    networks:
+      - bank-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  # Bank C Service
+  bank-c:
+    build:
+      context: ./bank_provider
+      dockerfile: Dockerfile
+    container_name: bank-c
+    ports:
+      - "8003:8003"
+    environment:
+      - BANK_NAME=BANK_C
+      - BANK_PORT=8003
+      - BANK_C_API_KEY=bank-c-secret-key-11223
+      - CONSENT_MANAGER_URL=http://consent-manager:8000
+    depends_on:
+      - consent-manager
+    networks:
+      - bank-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  # Bank D - Loan Requester Service
+  bank-d:
+    build:
+      context: ./bank_loan_requester
+      dockerfile: Dockerfile
+    container_name: bank-d
+    ports:
+      - "8004:8004"
+    environment:
+      - BANK_D_NAME=BANK_D
+      - BANK_D_PORT=8004
+      - BANK_D_API_KEY=bank-d-secret-key-44556
+      - CONSENT_MANAGER_URL=http://consent-manager:8000
+      - BANK_A_URL=http://bank-a:8001
+      - BANK_B_URL=http://bank-b:8002
+      - BANK_C_URL=http://bank-c:8003
+    depends_on:
+      - consent-manager
+      - bank-a
+      - bank-b
+      - bank-c
+    networks:
+      - bank-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+networks:
+  bank-network:
+    driver: bridge
